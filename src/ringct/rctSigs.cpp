@@ -2042,6 +2042,30 @@ namespace rct {
                 return false;
             }
 
+            // register_privacy_token/mint_token are documented as emitting new
+            // supply "from nothing" and are deliberately exempt from the
+            // input==output token-balance proof (see the zy_balance_proof
+            // gating below, and construct_tx_with_tx_key's wallet-side
+            // "mint_token tx: minted token outputs do not require wallet token
+            // inputs"). That exemption is only sound if such a tx can never
+            // ALSO spend a token input: otherwise an owner can cover a mint's
+            // declared amount with an equal amount of already-circulating
+            // supply of the SAME token, passing every existing check (the
+            // composition proof only ties declared_amount to the minted
+            // OUTPUTS, never to whether a token input fed into them) while
+            // total_minted/current_supply are inflated with no new value
+            // created. Nothing upstream of this function enforces that
+            // register/mint carry no zyphora input, so it must be rejected
+            // here, structurally, regardless of whether the attached ZY_sig
+            // would otherwise verify.
+            if ((tx.type == cryptonote::txtype::register_privacy_token ||
+                 tx.type == cryptonote::txtype::mint_token) &&
+                tx.has_zyphora_inputs())
+            {
+                reason = "register_privacy_token/mint_token must not spend a zyphora (token) input";
+                return false;
+            }
+
             {
                 cryptonote::tx_extra_token_descriptor_operation tdo{};
                 if (cryptonote::get_token_descriptor_operation_from_tx_extra(tx.extra, tdo, 0))

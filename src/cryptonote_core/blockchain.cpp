@@ -3472,6 +3472,20 @@ bool Blockchain::check_tx_outputs(const transaction& tx, tx_verification_context
         tvc.m_invalid_input = true;
         return false;
       }
+
+      // Cheap, early structural check mirroring rct::verTokenProofs: a mint
+      // emits new supply "from nothing" and must never also spend a token
+      // input (that would cover declared new supply with already-circulating
+      // coins of the same token, inflating total_minted/current_supply
+      // without creating real value). Catching it here, before the expensive
+      // ring-signature/proof verification below, matches how this function
+      // already does early presence checks for the other token-proof types.
+      if (tx.has_zyphora_inputs())
+      {
+        MERROR_VER("Emission tx (mint_token) must not spend a zyphora (token) input");
+        tvc.m_invalid_input = true;
+        return false;
+      }
     }
 
     if(tx.type == txtype::register_privacy_token)
@@ -3500,6 +3514,17 @@ bool Blockchain::check_tx_outputs(const transaction& tx, tx_verification_context
       if (!has_ownership)
       {
         MERROR_VER("Token registration tx missing ownership proof");
+        tvc.m_invalid_input = true;
+        return false;
+      }
+
+      // A fresh registration cannot legitimately spend ANY privacy-token
+      // input (its token_id doesn't exist yet), let alone one of its own --
+      // but nothing else here checks tx.vin. See the matching mint_token
+      // check above and rct::verTokenProofs for the full rationale.
+      if (tx.has_zyphora_inputs())
+      {
+        MERROR_VER("Token registration tx must not spend a zyphora (token) input");
         tvc.m_invalid_input = true;
         return false;
       }
