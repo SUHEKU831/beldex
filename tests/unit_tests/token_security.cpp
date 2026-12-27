@@ -173,6 +173,60 @@ TEST_F(TokenSecurity, MatchingOperationsPassAndEveryCrossTypedPairFails)
   EXPECT_EQ(before, after);
 }
 
+// PoC (before fix): mint_token (kind 1) / register_privacy_token (kind 0)
+// carrying a zyphora input is NOT rejected by the state validator
+// validate_tx_token_operations_against_db -- it never inspects tx.vin for
+// these tx types. The zy input is added via mutate_before_proofs so the
+// composition/ownership proofs commit to the modified prefix hash (adding it
+// after make_tx would invalidate the composition proof for an unrelated
+// reason). This proves the tx is accepted structurally.
+TEST_F(TokenSecurity, MintWithTokenInputIsNotStructurallyRejected)
+{
+  std::string reason;
+
+  // Baseline: normal mint and register txs pass the state validator.
+  ASSERT_TRUE(validate(make_tx(1), reason)) << reason;
+  ASSERT_TRUE(validate(make_tx(0), reason)) << reason;
+
+  // Mint carrying a zyphora input: state validator still accepts it.
+  auto mint = make_tx(1, false, true, false, [](transaction& tx) {
+    tx.vin.emplace_back(txin_zy_input{});
+  });
+  ASSERT_FALSE(mint.vin.empty());
+  EXPECT_TRUE(validate(mint, reason)) << reason;
+
+  // Register carrying a zyphora input: also accepted at the state layer.
+  auto reg = make_tx(0, false, true, false, [](transaction& tx) {
+    tx.vin.emplace_back(txin_zy_input{});
+  });
+  ASSERT_FALSE(reg.vin.empty());
+  EXPECT_TRUE(validate(reg, reason)) << reason;
+}
+
+TEST_F(TokenSecurity, MintWithTokenInputIsRejected)
+{
+  auto tx = make_tx(1); // kind 1 = mint_token, no zy input by default
+  ASSERT_TRUE(tx.vin.empty());
+
+  tx.vin.emplace_back(txin_zy_input{});
+
+  std::string reason;
+  EXPECT_FALSE(rct::verTokenProofs(tx, {}, {}, reason));
+  EXPECT_NE(reason.find("must not spend a zyphora"), std::string::npos) << reason;
+
+  auto reg_tx = make_tx(0);
+  reg_tx.vin.emplace_back(txin_zy_input{});
+  EXPECT_FALSE(rct::verTokenProofs(reg_tx, {}, {}, reason));
+  EXPECT_NE(reason.find("must not spend a zyphora"), std::string::npos) << reason;
+
+  // Control: without the extra zy input, both still pass the state validator.
+  // (verTokenProofs needs ring context -- pubkeys/token_id_rings -- for a
+  // normal mint; validate() is the layer we can exercise with empty rings.)
+  std::string control_reason;
+  EXPECT_TRUE(validate(make_tx(1), control_reason)) << control_reason;
+  EXPECT_TRUE(validate(make_tx(0), control_reason)) << control_reason;
+}
+
 TEST_F(TokenSecurity, BurnCannotUseNativeInputsToReduceTokenSupply)
 {
   std::string reason;
