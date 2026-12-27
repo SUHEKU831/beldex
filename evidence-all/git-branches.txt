@@ -1,0 +1,3 @@
+  after-fix-state 75a0944d6 after-fix: explicit gate in verTokenProofs + check_tx_outputs + tests + evidence
+  dev             0ec0fb2b0 [origin/dev] Merge pull request #233 from deen-kakarot/dev
+* full-crypto-poc e044fafbd PoC full crypto: mint_token with signed zyphora input accepted before fix, rejected after

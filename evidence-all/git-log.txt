@@ -1,0 +1,5 @@
+e044fafbd PoC full crypto: mint_token with signed zyphora input accepted before fix, rejected after
+51bdf7030 Merge pull request #245 from victor-tucci/feature-privacy-token
+704fde3d1 fix(wallet-api): keep token amounts apart from BDX and prefer verified token data
+8d4cd7b0e fix(wallet): report a BDX payment as BDX in transfer views
+91a6561ca fix(simplewallet): label amounts in the send confirmation prompt

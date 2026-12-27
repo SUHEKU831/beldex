@@ -1,0 +1,8 @@
+ beldex-mint-token-input-fix.patch                  | 136 ++++++++++
+ .../beldex-mint-token-input-fix.patch              | 136 ++++++++++
+ poc-evidence-full/commit.txt                       |   1 +
+ poc-evidence-full/working-diff-full.patch          | 280 +++++++++++++++++++++
+ src/cryptonote_core/blockchain.cpp                 |  25 ++
+ src/ringct/rctSigs.cpp                             |  24 ++
+ tests/unit_tests/token_security.cpp                | 184 ++++++++++++++
+ 7 files changed, 786 insertions(+)
